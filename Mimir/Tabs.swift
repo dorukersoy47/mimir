@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// Every section is a tab, switched with the floating bar at the bottom.
+/// Every switched-on section is a page: swipe between them, or tap the floating bar at the bottom.
 struct Tabs: View {
     @AppStorage(Theme.key) private var theme = Theme.darkGreen
     @State private var selected = Feature.home.id
+    @State private var tabs = Tabs.shown
     @State private var typing = false
 
-    /// Mímir sits in the middle of the bar.
-    private var tabs: [Feature] {
-        var tabs = features
+    /// The switched-on features, with Mímir in the middle.
+    private static var shown: [Feature] {
+        var tabs = features.filter { $0.isOn.wrappedValue }
         tabs.insert(.home, at: (tabs.count + 1) / 2)
         return tabs
     }
@@ -16,16 +17,17 @@ struct Tabs: View {
     var body: some View {
         TabView(selection: $selected) {
             ForEach(tabs) { feature in
-                Tab(feature.name, systemImage: feature.icon, value: feature.id) {
-                    NavigationStack { feature.view }
-                        .toolbar(.hidden, for: .tabBar)
-                        .contentMargins(.bottom, 72, for: .scrollContent)  // room to scroll past the bar (safe area insets don't reach NavigationStack screens)
-                }
+                NavigationStack { feature.view }
+                    .contentMargins(.bottom, 72, for: .scrollContent)  // room to scroll past the bar (safe area insets don't reach NavigationStack screens)
+                    .tag(feature.id)
             }
         }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea()
         .overlay(alignment: .bottom) {
             if !typing { bar }  // hidden while the keyboard is up, which would push it over text boxes
         }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in tabs = Self.shown }  // a feature was switched on or off
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .preferredColorScheme(theme.scheme)  // here, not in MimirApp: there it stops switching back
@@ -42,36 +44,26 @@ struct Tabs: View {
     }
 }
 
-/// One button in the bar. A feature's button hides while the feature is off.
 private struct TabButton: View {
     let feature: Feature
     @Binding var selected: String
-    @AppStorage private var isOn: Bool
-
-    init(feature: Feature, selected: Binding<String>) {
-        self.feature = feature
-        _selected = selected
-        _isOn = feature.isOn
-    }
 
     var body: some View {
         let isSelected = selected == feature.id
-        if isOn {
-            Button { selected = feature.id } label: {
-                Group {
-                    if feature.id == Feature.home.id {
-                        Image(.mimir).resizable().frame(width: 34, height: 34)
-                    } else {
-                        Image(systemName: feature.icon).font(.title2)
-                    }
+        Button { withAnimation { selected = feature.id } } label: {
+            Group {
+                if feature.id == Feature.home.id {
+                    Image(.mimir).resizable().frame(width: 34, height: 34)
+                } else {
+                    Image(systemName: feature.icon).font(.title2)
                 }
-                .foregroundStyle(isSelected ? Color.page : Color.inkSoft)
-                .frame(width: 64, height: 50)
-                .background(isSelected ? Color.accent : .clear, in: .capsule)
             }
-            .accessibilityLabel(feature.name)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .foregroundStyle(isSelected ? Color.page : Color.inkSoft)
+            .frame(width: 64, height: 50)
+            .background(isSelected ? Color.accent : .clear, in: .capsule)
         }
+        .accessibilityLabel(feature.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

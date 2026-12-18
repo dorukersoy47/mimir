@@ -9,7 +9,7 @@ extension Feature {
 struct PlaceList: View {
     @Query private var visits: [PlaceVisit]
     @State private var search = ""
-    @State private var opened: PlaceCountry?
+    @State private var map: PlaceMapFocus?
 
     var body: some View {
         let visited = Set(visits.map(\.province))
@@ -20,7 +20,7 @@ struct PlaceList: View {
         List {
             if search.isEmpty {
                 Section {
-                    PlaceMap(visited: visited) { opened = $0 }
+                    PlaceMap(visited: visited) { map = PlaceMapFocus(country: $0) }
                 } footer: {
                     Text(summary(visited))
                 }
@@ -53,7 +53,7 @@ struct PlaceList: View {
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Countries, provinces")
         .navigationTitle("Places")
         .containerBackground(.page, for: .navigation)
-        .navigationDestination(item: $opened) { PlaceProvinces(country: $0) }
+        .fullScreenCover(item: $map) { PlaceZoomMap(focus: $0.country) }
     }
 
     private func summary(_ visited: Set<String>) -> String {
@@ -61,6 +61,12 @@ struct PlaceList: View {
         if seen.isEmpty { return "Open a country and tick the provinces you've been to." }
         return "\(seen.count) countries · \(seen.count { $0.visited == $0.all }) complete · \(visited.count) provinces"
     }
+}
+
+/// What the zoomable map opens on: a country, or the whole world.
+private struct PlaceMapFocus: Identifiable {
+    let country: PlaceCountry?
+    var id: String { country?.id ?? "world" }
 }
 
 /// "3/81" once started, a tick once complete.
@@ -79,7 +85,7 @@ private struct PlaceProgress: View {
 }
 
 /// One country's provinces; tap one to tick it.
-private struct PlaceProvinces: View {
+struct PlaceProvinces: View {
     let country: PlaceCountry
 
     @Environment(\.modelContext) private var context

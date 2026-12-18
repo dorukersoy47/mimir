@@ -13,7 +13,7 @@
 
 - SwiftUI, SwiftData, UserNotifications, FoundationModels (Apple's on-device AI). No dependencies.
 - Web lookups (URLSession, no keys, no accounts): [Frankfurter](https://frankfurter.dev) for currency rates, Wikipedia for review search and covers.
-- Bundled data: provinces from [GeoNames](https://www.geonames.org) (CC BY 4.0, credited in the app) and country borders from [Natural Earth](https://www.naturalearthdata.com) (public domain), for Places.
+- Bundled data: provinces from [GeoNames](https://www.geonames.org) (CC BY 4.0, credited in the app) and country and province borders from [Natural Earth](https://www.naturalearthdata.com) (public domain), for Places.
 - Xcode 27 (Swift 6.4 compiler, Swift 5 language mode), iOS 27, iPhone only.
 
 ## Architecture
@@ -53,10 +53,12 @@ mimir/
         │   ├── ReviewDetail.swift  # rating, review, finished date
         │   └── ReviewAdd.swift     # Wikipedia search
         └── Places/
-            ├── Places.swift     # feature entry, country list, a country's provinces
-            ├── Place.swift      # data: visits, countries, provinces
-            ├── PlaceMap.swift   # the world map
-            └── Places.json      # every country's provinces and outline
+            ├── Places.swift         # feature entry, country list, a country's provinces
+            ├── Place.swift          # data: visits, countries, provinces, map outlines
+            ├── PlaceMap.swift       # the small world map on the list
+            ├── PlaceZoomMap.swift   # the full-screen map: zoom, move around, tick provinces
+            ├── Places.json          # every country's provinces and outline
+            └── PlaceShapes.json     # detailed outlines of countries and provinces, for zooming in
 ```
 
 The `Mimir/` folder is synced with Xcode: any file added there on disk shows up in the project automatically.
@@ -91,6 +93,7 @@ To remove a feature, delete the file and its entry in the list.
 - **Every screen** gets `.containerBackground(.page, for: .navigation)`, and each list section gets `.listRowBackground(Color.card)`. Neither can be set once for the whole app.
 - **Sheets** use `.scrollContentBackground(.hidden)` and `.presentationBackground(.page)` instead, because app-wide settings don't reach them.
 - **Tab bar:** custom, because the system one can't be colored. It floats over the screens, and lists get extra bottom margin so they scroll past it. It hides while the keyboard is up, which would otherwise push it over text boxes.
+- **Swiping** left or right moves between sections in bar order (a page-style `TabView`). Only switched-on features get a page; `Tabs` rebuilds the list whenever a setting changes.
 
 ## Features
 
@@ -141,11 +144,13 @@ To remove a feature, delete the file and its entry in the list.
 ### Places
 
 - **Provinces, not countries:** you tick the provinces you've been to (Turkey's 81 provinces, the US states, Germany's 16 states…). A country is **visited** once one province is ticked and **complete** once all are. A country with no provinces counts as its own single one.
-- **Map:** a flat world map drawn by the app. Countries are filled by progress: card colour (none yet), half accent (some), accent (complete). Tapping a country opens it.
+- **Map:** a flat world map drawn by the app. Countries are filled by progress: card colour (none yet), half accent (some), accent (complete). Tapping it opens the full-screen map on the country tapped.
+- **Full-screen map:** pinch to zoom, drag to move around. Zoomed out, tapping a country zooms in on it. Zoomed in, countries split into their provinces (filled once ticked), and tapping a province ticks or unticks it. A country whose provinces aren't on the map opens its list instead. It's a `UIScrollView` over a `CATiledLayer`: tiles are drawn off the main thread and kept, because redrawing every frame took 30–70 ms once provinces show.
 - **List:** every country, grouped by continent, with `3/81` once started and a seal once complete. Search matches countries and provinces.
 - **Data:** `Places.json` is bundled, so Places never goes online. It holds each country's provinces (GeoNames first-level divisions) and outline (Natural Earth 1:50m, Miller projection on a 2000 × 986 grid, simplified). Country names and continents come from Apple's `Locale`.
+- **Detailed outlines:** `PlaceShapes.json` (2.5 MB, loaded only when the full-screen map opens) holds a detailed outline per country and, for 173 countries, each province's outline, on the same map ×10. Made from Natural Earth's 1:10m states and provinces (public domain): each piece is matched to a GeoNames province by its `gn_a1_code`, or else by which province most GeoNames cities inside it (cities1000) belong to; when the two disagree and the names don't match, the cities win (Natural Earth's codes are out of date for France, the Philippines, Vietnam). Pieces are merged per province, simplified with `shapely.coverage_simplify` (tolerance 3) so neighbours keep shared borders, and projected the same way as `Places.json`: Miller, x = (lon + 180) × 2000/360, y = (miller(84°) − miller(lat)) × 2000/2π. A country only gets provinces if 90% or more of them matched, and no detailed outline if it's 20% off the simple one (Cyprus and Somaliland are split differently); those stay whole.
 - **Saved:** one `PlaceVisit` per ticked province, holding its GeoNames id (`TR.34`). When updating `Places.json`, keep the ids, or ticks are lost.
-- **Left out on purpose:** visit dates, notes, a wishlist, zooming the map, cities.
+- **Left out on purpose:** visit dates, notes, a wishlist, cities, place names on the map.
 
 ## Workflow
 

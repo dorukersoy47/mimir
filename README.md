@@ -10,7 +10,7 @@ My personal assistant, as an iOS app. One app, many small tools, added one at a 
 | Habits    | Done    | Weekly goals, streaks, history, reminders, archive  |
 | Converter | Done    | Units, currency, time zones, and more; favorites    |
 | Reviews   | Done    | Tier lists for films, TV, books, games; to-do lists |
-| Places    | Done    | Tick the provinces I've been to; see it on a map    |
+| Places    | Done    | Tick the provinces I've been to on a zoomable map   |
 
 Every feature can be switched off in Settings. A switched-off feature is hidden, and its data is kept.
 
